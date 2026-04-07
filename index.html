@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Coord Bagnoli | Gestionale atti</title>
+  <meta name="description" content="Gestionale statico per la consultazione dei decreti del Commissario e delle Cabine di Regia del SIN Bagnoli-Coroglio." />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">Coord Bagnoli</p>
+        <h1>Gestionale atti, governance e archivio documentale</h1>
+        <p class="subtitle">
+          Consultazione strutturata di decreti del Commissario, Cabine di regia, relazioni automatiche, archivio file e anomalie.
+        </p>
+      </div>
+      <div class="toolbar">
+        <label class="upload-btn">
+          <input type="file" id="excelUpload" accept=".xlsx,.xlsm,.xls" hidden />
+          Importa Excel aggiornato
+        </label>
+        <button id="resetDatasetBtn" class="ghost-btn">Ripristina dataset pubblicato</button>
+      </div>
+    </header>
+
+    <section class="status-row">
+      <div class="status-card">
+        <span class="status-label">Dataset attivo</span>
+        <strong id="datasetMode">Pubblicato</strong>
+        <span id="datasetMeta" class="status-meta"></span>
+      </div>
+      <div class="status-card">
+        <span class="status-label">Aggiornamento</span>
+        <strong id="datasetGeneratedAt">—</strong>
+        <span class="status-meta">Valido per consultazione e reporting istruttorio</span>
+      </div>
+      <div class="status-card">
+        <span class="status-label">Nota operativa</span>
+        <strong>Versione statica GitHub Pages</strong>
+        <span class="status-meta">Adatta a pubblicazione su GitHub e incorporamento in Google Sites</span>
+      </div>
+    </section>
+
+    <nav class="section-nav" id="sectionNav">
+      <button class="nav-btn active" data-section="dashboard">Cruscotto</button>
+      <button class="nav-btn" data-section="timeline">Timeline</button>
+      <button class="nav-btn" data-section="decreti">Decreti</button>
+      <button class="nav-btn" data-section="cdr">Cabine di regia</button>
+      <button class="nav-btn" data-section="relazioni">Relazioni</button>
+      <button class="nav-btn" data-section="archivio">Archivio file</button>
+      <button class="nav-btn" data-section="anomalie">Anomalie</button>
+    </nav>
+
+    <main>
+      <section class="content-section active" id="section-dashboard">
+        <div class="kpi-grid" id="kpiGrid"></div>
+        <div class="grid-2">
+          <article class="panel">
+            <div class="panel-header">
+              <h2>Decreti per anno</h2>
+            </div>
+            <canvas id="decretiPerAnnoChart"></canvas>
+          </article>
+          <article class="panel">
+            <div class="panel-header">
+              <h2>Cabine di regia per anno</h2>
+            </div>
+            <canvas id="cdrPerAnnoChart"></canvas>
+          </article>
+        </div>
+        <div class="grid-2">
+          <article class="panel">
+            <div class="panel-header">
+              <h2>Macro-categorie decreti</h2>
+            </div>
+            <canvas id="macroDecretiChart"></canvas>
+          </article>
+          <article class="panel">
+            <div class="panel-header">
+              <h2>Quadro sintetico</h2>
+            </div>
+            <div id="summaryBox" class="summary-box"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="content-section" id="section-timeline">
+        <div class="filters">
+          <input type="search" id="timelineSearch" placeholder="Cercare per oggetto, categoria, soggetti, scadenze..." />
+          <select id="timelineYear"></select>
+          <select id="timelineType">
+            <option value="">Tutti i tipi</option>
+            <option value="Decreto">Decreti</option>
+            <option value="Cabina di regia">Cabine di regia</option>
+          </select>
+          <button class="ghost-btn" id="timelineExportBtn">Esporta CSV</button>
+        </div>
+        <div class="panel">
+          <div class="timeline-list" id="timelineList"></div>
+        </div>
+      </section>
+
+      <section class="content-section" id="section-decreti">
+        <div class="filters">
+          <input type="search" id="decretiSearch" placeholder="Ricerca libera nei decreti..." />
+          <select id="decretiYear"></select>
+          <select id="decretiCategoria"></select>
+          <select id="decretiFunzione"></select>
+          <button class="ghost-btn" id="decretiExportBtn">Esporta CSV</button>
+        </div>
+        <article class="panel">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Anno</th>
+                  <th>Numero</th>
+                  <th>Data</th>
+                  <th>Macro-categoria</th>
+                  <th>Fase</th>
+                  <th>Oggetto</th>
+                  <th>Stato</th>
+                </tr>
+              </thead>
+              <tbody id="decretiTableBody"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <section class="content-section" id="section-cdr">
+        <div class="filters">
+          <input type="search" id="cdrSearch" placeholder="Ricerca libera nelle Cabine di regia..." />
+          <select id="cdrYear"></select>
+          <select id="cdrCategoria"></select>
+          <button class="ghost-btn" id="cdrExportBtn">Esporta CSV</button>
+        </div>
+        <article class="panel">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Anno</th>
+                  <th>Data</th>
+                  <th>Natura record</th>
+                  <th>Macro-categoria</th>
+                  <th>Oggetto</th>
+                  <th>Documentazione</th>
+                </tr>
+              </thead>
+              <tbody id="cdrTableBody"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <section class="content-section" id="section-relazioni">
+        <div class="grid-2">
+          <article class="panel">
+            <div class="panel-header">
+              <h2>Relazioni automatiche tra decreti</h2>
+              <button class="ghost-btn" id="relazioniDecExportBtn">Esporta CSV</button>
+            </div>
+            <div class="table-wrap slim">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Origine</th>
+                    <th>Riferimento</th>
+                    <th>Destinazione probabile</th>
+                    <th>Tipo relazione</th>
+                  </tr>
+                </thead>
+                <tbody id="relazioniAutoBody"></tbody>
+              </table>
+            </div>
+          </article>
+          <article class="panel">
+            <div class="panel-header">
+              <h2>Relazioni Cabina di regia → Decreti</h2>
+              <button class="ghost-btn" id="relazioniCdrExportBtn">Esporta CSV</button>
+            </div>
+            <div class="table-wrap slim">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Cabina di regia</th>
+                    <th>Riferimento</th>
+                    <th>Decreto collegato</th>
+                    <th>Esito</th>
+                  </tr>
+                </thead>
+                <tbody id="relazioniCdrBody"></tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="content-section" id="section-archivio">
+        <div class="filters">
+          <input type="search" id="archivioSearch" placeholder="Ricerca per file, percorso, cartella..." />
+          <select id="archivioTipo">
+            <option value="">Tutto l'archivio</option>
+            <option value="decreto">Archivio decreti</option>
+            <option value="cdr">Archivio Cabine di regia</option>
+          </select>
+          <select id="archivioAnno"></select>
+          <button class="ghost-btn" id="archivioExportBtn">Esporta CSV</button>
+        </div>
+        <article class="panel">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tipo</th>
+                  <th>ID</th>
+                  <th>Anno</th>
+                  <th>Data</th>
+                  <th>Nome file</th>
+                  <th>Percorso</th>
+                  <th>Qualità/Anomalia</th>
+                </tr>
+              </thead>
+              <tbody id="archivioBody"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <section class="content-section" id="section-anomalie">
+        <div class="filters">
+          <input type="search" id="anomalieSearch" placeholder="Ricerca per criticità o azione suggerita..." />
+          <select id="anomalieTipo">
+            <option value="">Tutte le anomalie</option>
+            <option value="decreto">Anomalie decreti</option>
+            <option value="cdr">Anomalie Cabine di regia</option>
+          </select>
+          <button class="ghost-btn" id="anomalieExportBtn">Esporta CSV</button>
+        </div>
+        <article class="panel">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tipo</th>
+                  <th>ID</th>
+                  <th>Nome file/cartella</th>
+                  <th>Criticità</th>
+                  <th>Azione suggerita</th>
+                </tr>
+              </thead>
+              <tbody id="anomalieBody"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <aside class="detail-drawer" id="detailDrawer" aria-hidden="true">
+    <div class="drawer-backdrop" id="drawerBackdrop"></div>
+    <div class="drawer-panel">
+      <div class="drawer-header">
+        <div>
+          <p class="eyebrow" id="drawerEyebrow">Dettaglio record</p>
+          <h3 id="drawerTitle">—</h3>
+        </div>
+        <button class="drawer-close" id="drawerCloseBtn" aria-label="Chiudi">×</button>
+      </div>
+      <div id="drawerContent" class="drawer-content"></div>
+    </div>
+  </aside>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
